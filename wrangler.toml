@@ -1,0 +1,21 @@
+name = "veil-chat"
+main = "src/worker.js"
+compatibility_date = "2025-02-01"
+
+[assets]
+directory = "./.worker-public"
+binding = "ASSETS"
+run_worker_first = true
+
+[[durable_objects.bindings]]
+name = "RELAY_ROOM"
+class_name = "VeilRelayRoom"
+
+# SQLite-backed Durable Object class is required for Cloudflare Workers Free Plan
+# (Veil stores zero rows — all relay traffic stays strictly in-memory / ephemeral)
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["VeilRelayRoom"]
+
+[ai]
+binding = "AI"
