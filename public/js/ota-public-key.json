@@ -1,0 +1,9 @@
+{
+  "spkiB64": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAErGmGIeoa8k84FbVYOPYx86W+pWLCPU0008YYX7NJSVzLIAHHfOO3gfefWWJqG9LcrQyYuG12hL6OSj8CYBTScA==",
+  "jwk": {
+    "kty": "EC",
+    "x": "rGmGIeoa8k84FbVYOPYx86W-pWLCPU0008YYX7NJSVw",
+    "y": "yyABx3zjt4H3n1liahvS3K0MmLhtdoS-jko_AmAU0nA",
+    "crv": "P-256"
+  }
+}

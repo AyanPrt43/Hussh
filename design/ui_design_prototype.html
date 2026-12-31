@@ -1,0 +1,1639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Veil — Fluid Liquid Glass UI</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .lg-canvas {
+      --bg: #000000;
+      --bg-grad: linear-gradient(165deg, #161618 0%, #08080a 52%, #000000 100%);
+      --pane-left: rgba(255, 255, 255, 0.025);
+      --hairline: rgba(255, 255, 255, 0.085);
+      --liquid: rgba(255, 255, 255, 0.07);
+      --liquid-strong: rgba(255, 255, 255, 0.11);
+      --liquid-hover: rgba(255, 255, 255, 0.14);
+      --specular: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+      --text: #f8fafc;
+      --muted: rgba(255, 255, 255, 0.52);
+      --accent: #34d399;
+      --accent-glow: linear-gradient(160deg, #323236 0%, #18181b 100%);
+      --accent-ink: #ffffff;
+      --bubble-me: linear-gradient(145deg, rgba(255, 255, 255, 0.17) 0%, rgba(255, 255, 255, 0.08) 100%);
+      --bubble-peer: rgba(255, 255, 255, 0.045);
+      --danger: #ef4444;
+    }
+
+    .lg-canvas.light-mode {
+      --bg: #f3f4f6;
+      --bg-grad: linear-gradient(165deg, #ffffff 0%, #eceef2 55%, #e2e5eb 100%);
+      --pane-left: rgba(255, 255, 255, 0.45);
+      --hairline: rgba(0, 0, 0, 0.07);
+      --liquid: rgba(255, 255, 255, 0.58);
+      --liquid-strong: rgba(255, 255, 255, 0.78);
+      --liquid-hover: rgba(255, 255, 255, 0.90);
+      --specular: inset 0 1.5px 0 rgba(255, 255, 255, 0.96), inset 0 -1px 0 rgba(0, 0, 0, 0.04);
+      --text: #111113;
+      --muted: rgba(17, 17, 19, 0.54);
+      --accent: #059669;
+      --accent-glow: linear-gradient(160deg, #27272a 0%, #09090b 100%);
+      --accent-ink: #ffffff;
+      --bubble-me: linear-gradient(145deg, #27272a 0%, #111113 100%);
+      --bubble-peer: rgba(255, 255, 255, 0.78);
+      --danger: #dc2626;
+    }
+
+    .fluid-stage {
+      background-color: var(--bg);
+      background-image: var(--bg-grad);
+      color: var(--text);
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* True rimless liquid glass: depth comes from blur + soft top specular sheen, NOT thick borders */
+    .liquid-capsule {
+      background: var(--liquid);
+      backdrop-filter: blur(28px) saturate(190%);
+      -webkit-backdrop-filter: blur(28px) saturate(190%);
+      box-shadow: var(--specular), 0 10px 30px rgba(0, 0, 0, 0.14);
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background 0.22s ease;
+    }
+    .liquid-capsule:hover {
+      background: var(--liquid-hover);
+    }
+
+    .liquid-dock {
+      background: var(--liquid-strong);
+      backdrop-filter: blur(36px) saturate(210%);
+      -webkit-backdrop-filter: blur(36px) saturate(210%);
+      box-shadow: var(--specular), 0 18px 44px rgba(0, 0, 0, 0.22);
+    }
+
+    /* iOS 26 Liquid Glass bottom bar (smoky-clear refraction + dark raised active capsule) */
+    .liquid-bar {
+      position: relative;
+      background: rgba(24, 24, 28, 0.56);
+      backdrop-filter: blur(14px) saturate(145%);
+      -webkit-backdrop-filter: blur(14px) saturate(145%);
+      border: 1px solid rgba(255, 255, 255, 0.26);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.42),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.10),
+        0 18px 42px rgba(0, 0, 0, 0.78);
+      overflow: hidden;
+    }
+    .liquid-bar::before {
+      content: "";
+      position: absolute;
+      inset: 0 12px auto 12px;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+      pointer-events: none;
+    }
+    .liquid-bar-btn {
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease;
+    }
+    .liquid-bar-btn:hover {
+      background: rgba(36, 36, 42, 0.68);
+      transform: translateY(-1px);
+    }
+    .lg-canvas.light-mode .liquid-bar-btn:hover {
+      background: rgba(255, 255, 255, 0.86);
+    }
+    .lg-canvas.light-mode .liquid-bar {
+      background: rgba(255, 255, 255, 0.68);
+      backdrop-filter: blur(16px) saturate(160%);
+      -webkit-backdrop-filter: blur(16px) saturate(160%);
+      border: 1px solid rgba(255, 255, 255, 0.92);
+      box-shadow:
+        inset 0 1.5px 0 rgba(255, 255, 255, 1),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.06),
+        0 16px 36px rgba(0, 0, 0, 0.14);
+    }
+
+    .liquid-lens {
+      position: relative;
+      background: rgba(16, 16, 19, 0.88);
+      color: #ffffff;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.16),
+        0 4px 14px rgba(0, 0, 0, 0.45);
+    }
+    .lg-canvas.light-mode .liquid-lens {
+      background: rgba(255, 255, 255, 0.96);
+      color: var(--text);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 1),
+        0 4px 12px rgba(0, 0, 0, 0.10);
+    }
+
+    .liquid-orb {
+      background: var(--accent-glow);
+      color: var(--accent-ink);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 8px 24px rgba(0, 0, 0, 0.45);
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s ease;
+    }
+    .liquid-orb:hover {
+      transform: scale(1.04);
+      filter: brightness(1.12);
+    }
+
+    .pane-divider { border-color: var(--hairline); }
+    .pane-left { background: var(--pane-left); backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px); }
+    .txt-muted { color: var(--muted); }
+
+    /* Fluid voice wave rings */
+    .aura-ring {
+      position: relative;
+    }
+    .aura-ring::before, .aura-ring::after {
+      content: "";
+      position: absolute;
+      inset: -10px;
+      border-radius: 9999px;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.18), transparent 70%);
+      animation: breathe 2.8s ease-in-out infinite;
+      pointer-events: none;
+    }
+    .aura-ring::after {
+      inset: -22px;
+      animation-delay: 0.9s;
+      opacity: 0.6;
+    }
+    @keyframes breathe {
+      0%, 100% { transform: scale(0.96); opacity: 0.5; }
+      50% { transform: scale(1.08); opacity: 0.9; }
+    }
+
+    /* Animated Collapsing / Expanding Message Input Pill */
+    #msg-pill {
+      flex: 1 1 auto;
+      min-width: 0;
+      transition: all 0.30s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #ext-media-btns {
+      width: 78px;
+      opacity: 1;
+      transform: translateX(0) scale(1);
+      transition: width 0.30s cubic-bezier(0.22, 1, 0.36, 1),
+                  opacity 0.22s ease,
+                  transform 0.30s cubic-bezier(0.22, 1, 0.36, 1),
+                  margin 0.30s cubic-bezier(0.22, 1, 0.36, 1);
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    #composer-row.has-text #ext-media-btns {
+      width: 0px;
+      opacity: 0;
+      transform: translateX(18px) scale(0.7);
+      margin-left: -6px;
+      pointer-events: none;
+    }
+    #send-btn {
+      width: 0px;
+      opacity: 0;
+      transform: scale(0.5);
+      padding: 0;
+      pointer-events: none;
+      overflow: hidden;
+      flex-shrink: 0;
+      transition: width 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+                  opacity 0.2s ease,
+                  transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #composer-row.has-text #send-btn {
+      width: 30px;
+      opacity: 1;
+      transform: scale(1);
+      pointer-events: auto;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-3 sm:p-5">
+  <div class="max-w-5xl mx-auto space-y-4">
+
+    <!-- Minimal Prototype Switcher -->
+    <div class="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-[var(--border)]">
+      <div class="flex items-center gap-2 overflow-x-auto whitespace-nowrap">
+        <button data-screen="lock" onclick="go('lock')" class="nav-tab px-3 py-1.5 text-xs font-medium rounded-full transition">Unlock</button>
+        <button data-screen="home" onclick="go('home')" class="nav-tab px-3 py-1.5 text-xs font-medium rounded-full transition">Chats</button>
+        <button data-screen="calls" onclick="go('calls')" class="nav-tab px-3 py-1.5 text-xs font-medium rounded-full transition">Calls (Logs)</button>
+        <button data-screen="chat" onclick="go('chat')" class="nav-tab px-3 py-1.5 text-xs font-medium rounded-full transition">Active Chat</button>
+        <button data-screen="call" onclick="go('call')" class="nav-tab px-3 py-1.5 text-xs font-medium rounded-full transition">Live Call</button>
+        <button data-screen="lobby" onclick="go('lobby')" class="nav-tab px-3 py-1.5 text-xs font-medium rounded-full transition">1-Time Invite</button>
+        <button data-screen="settings" onclick="go('settings')" class="nav-tab px-3 py-1.5 text-xs font-medium rounded-full transition">Profile Settings</button>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <div class="inline-flex rounded-full p-0.5 bg-[var(--card)] border border-[var(--border)]">
+          <button id="btn-desktop" onclick="setMode('desktop')" class="px-3 py-1 text-xs rounded-full transition">Desktop</button>
+          <button id="btn-mobile" onclick="setMode('mobile')" class="px-3 py-1 text-xs rounded-full transition">Mobile</button>
+        </div>
+        <div class="inline-flex rounded-full p-0.5 bg-[var(--card)] border border-[var(--border)]">
+          <button id="btn-dark" onclick="setTheme('dark')" class="px-3 py-1 text-xs rounded-full transition">Dark</button>
+          <button id="btn-light" onclick="setTheme('light')" class="px-3 py-1 text-xs rounded-full transition">Light</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Fluid Preview Viewport -->
+    <div class="flex justify-center">
+      <div id="canvas-root" class="lg-canvas w-full">
+        <div id="device-shell" class="fluid-stage rounded-[36px] shadow-2xl mx-auto transition-all duration-300"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    const icons = {
+      lock: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="4"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`,
+      shield: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>`,
+      phone: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>`,
+      video: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m22 8-6 4 6 4V8Z"/><rect x="2" y="6" width="14" height="12" rx="3"/></svg>`,
+      mic: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>`,
+      micOff: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><line x1="12" y1="19" x2="12" y2="22"/></svg>`,
+      screen: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="3"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>`,
+      flip: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/></svg>`,
+      endCall: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91"/><line x1="22" y1="2" x2="2" y2="22"/></svg>`,
+      plus: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`,
+      send: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>`,
+      settings: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>`,
+      back: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>`,
+      chat: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`,
+      search: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>`,
+      user: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`,
+      arrowIn: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="17" y1="7" x2="7" y2="17"/><polyline points="17 17 7 17 7 7"/></svg>`,
+      arrowOut: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>`,
+      bell: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>`,
+      palette: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>`,
+      database: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>`,
+      chevron: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>`,
+      camera: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>`,
+      micSm: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>`,
+      image: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>`,
+      pin: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>`,
+      doc: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>`,
+      reply: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>`,
+      forward: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 17 20 12 15 7"/><path d="M4 18v-2a4 4 0 0 1 4-4h12"/></svg>`,
+      edit: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>`,
+      trash: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`,
+      close: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`
+    };
+
+    const st = {
+      mode: 'desktop',
+      theme: 'dark',
+      screen: 'chat',
+      railTab: 'home', // 'home' | 'calls' | 'settings'
+      profileTab: 'overview', // 'overview' | 'settings'
+      settingsCat: null, // null | 'account' | 'privacy' | 'appearance' | 'notifications' | 'storage'
+      editingProfile: false,
+      sharingProfile: false,
+      profile: 'Ayan Pratap',
+      username: '@_ayan_pratap_',
+      statusNote: 'Smile is the best way to face every problem 😊😎😁',
+      avatarUrl: '',
+      contact: 'Rahul',
+      search: '',
+      draftText: '',
+      attachOpen: false,
+      cameraModal: false,
+      contactPickerOpen: false,
+      docSubmenu: false,
+      activeMsgId: null,
+      replyTo: null, // { id, sender, preview }
+      editingMsgId: null,
+      forwardMsgId: null,
+      callType: 'video', // 'voice' | 'video' | 'incoming'
+      muted: false,
+      camOff: false,
+      sharing: false,
+      recordingVoice: false,
+      verified: true,
+      inviteShown: true,
+      nextMsgId: 10,
+      prefs: {
+        lockTimeout: '1 min',
+        disappearing: 'Off',
+        readReceipts: true,
+        stunEnabled: true,
+        p2pOnly: false,
+        textSize: 'Standard',
+        sounds: true,
+        previews: 'Name Only',
+        pushAlerts: true,
+        autoMedia: 'Wi-Fi Only'
+      },
+      peers: [
+        { name: 'Rahul', msg: 'Want to try a direct P2P video call?', time: '18:32', unread: 2, online: true },
+        { name: 'Priya', msg: 'Encrypted photo received', time: '14:05', unread: 0, online: true },
+        { name: 'Mom', msg: 'Video call · 12m 40s', time: 'Yesterday', unread: 0, online: false },
+        { name: 'Arjun', msg: 'Sent the .vault backup key note', time: 'Tue', unread: 1, online: false },
+        { name: 'Family', msg: 'Reached home safely', time: 'Mon', unread: 0, online: false },
+        { name: 'Neha', msg: 'Voice call · 05:19', time: 'Sun', unread: 0, online: true },
+        { name: 'Dev', msg: 'Invite verified on desktop', time: 'Sat', unread: 0, online: false }
+      ],
+      callLogs: [
+        { name: 'Rahul', kind: 'video', dir: 'incoming', status: 'answered', duration: '08:14', time: '18:10' },
+        { name: 'Mom', kind: 'video', dir: 'outgoing', status: 'answered', duration: '12:40', time: 'Yesterday' },
+        { name: 'Priya', kind: 'voice', dir: 'incoming', status: 'missed', duration: 'Missed', time: 'Yesterday' },
+        { name: 'Arjun', kind: 'voice', dir: 'outgoing', status: 'answered', duration: '04:02', time: 'Tue' }
+      ],
+      chatsByPeer: {
+        Rahul: [
+          { id: 1, me: false, text: 'Paired cleanly. Safety number matches on both ends.', time: '18:30' },
+          { id: 2, me: true, text: 'Much smoother—no clunky boxes, pure glass and space.', time: '18:31' },
+          { id: 3, me: false, text: 'Want to try a direct P2P video call?', time: '18:32' }
+        ],
+        Priya: [
+          { id: 4, me: false, text: 'Encrypted photo received', time: '14:05' }
+        ]
+      }
+    };
+
+    function getMsgs(peer = st.contact) {
+      if (!st.chatsByPeer[peer]) st.chatsByPeer[peer] = [];
+      return st.chatsByPeer[peer];
+    }
+
+    function nowTime() {
+      const d = new Date();
+      return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes && bytes !== 0) return '128 KB';
+      if (bytes < 1024) return `${bytes} B`;
+      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+      return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+    }
+
+    function msgPreview(m) {
+      if (m.deleted) return 'Deleted message';
+      if (m.photo) return '📷 Photo';
+      if (m.voice) return `🎙 Voice (${m.voice})`;
+      if (m.doc) return `📄 ${m.doc.name}`;
+      if (m.location) return `📍 ${m.location.label}`;
+      if (m.contactCard) return `👤 ${m.contactCard.name}`;
+      return m.text || '';
+    }
+
+    function go(s) {
+      stopCameraStream();
+      st.screen = s;
+      st.attachOpen = false;
+      st.activeMsgId = null;
+      st.cameraModal = false;
+      st.contactPickerOpen = false;
+      st.forwardMsgId = null;
+      if (s === 'home' || s === 'calls' || s === 'settings') st.railTab = s;
+      render();
+    }
+    function setMode(m) { st.mode = m; render(); }
+    function setTheme(t) { st.theme = t; render(); }
+
+    function onMsgInput(val) {
+      st.draftText = val;
+      const row = document.getElementById('composer-row');
+      if (row) row.classList.toggle('has-text', val.length > 0);
+    }
+
+    function pushMessage(payload) {
+      const list = getMsgs();
+      const msg = { id: ++st.nextMsgId, me: true, time: nowTime(), ...payload };
+      if (st.replyTo) {
+        msg.replyTo = { ...st.replyTo };
+        st.replyTo = null;
+      }
+      list.push(msg);
+      const peerObj = st.peers.find(p => p.name === st.contact);
+      if (peerObj) {
+        peerObj.msg = msgPreview(msg);
+        peerObj.time = msg.time;
+      }
+      st.attachOpen = false;
+      st.docSubmenu = false;
+      st.activeMsgId = null;
+      render();
+    }
+
+    function send() {
+      const el = document.getElementById('msg-in');
+      if (st.recordingVoice) {
+        toggleVoiceNote();
+        return;
+      }
+      const txt = (el ? el.value : st.draftText).trim();
+      if (!txt) return;
+
+      if (st.editingMsgId) {
+        const target = getMsgs().find(m => m.id === st.editingMsgId);
+        if (target && target.me && !target.deleted) {
+          target.text = txt;
+          target.edited = true;
+        }
+        st.editingMsgId = null;
+        st.draftText = '';
+        render();
+        setTimeout(() => document.getElementById('msg-in')?.focus(), 10);
+        return;
+      }
+
+      st.draftText = '';
+      pushMessage({ text: txt });
+      setTimeout(() => document.getElementById('msg-in')?.focus(), 10);
+    }
+
+    function startReply(id) {
+      const m = getMsgs().find(x => x.id === id);
+      if (!m || m.deleted) return;
+      st.replyTo = { id: m.id, sender: m.me ? 'You' : st.contact, preview: msgPreview(m) };
+      st.editingMsgId = null;
+      st.activeMsgId = null;
+      render();
+      setTimeout(() => document.getElementById('msg-in')?.focus(), 10);
+    }
+
+    function startEdit(id) {
+      const m = getMsgs().find(x => x.id === id);
+      if (!m || !m.me || m.deleted || !m.text) return;
+      st.editingMsgId = m.id;
+      st.replyTo = null;
+      st.draftText = m.text;
+      st.activeMsgId = null;
+      render();
+      setTimeout(() => {
+        const inp = document.getElementById('msg-in');
+        if (inp) {
+          inp.focus();
+          inp.setSelectionRange(inp.value.length, inp.value.length);
+        }
+      }, 10);
+    }
+
+    function deleteForMe(id) {
+      st.chatsByPeer[st.contact] = getMsgs().filter(m => m.id !== id);
+      st.activeMsgId = null;
+      render();
+    }
+
+    function deleteForEveryone(id) {
+      const m = getMsgs().find(x => x.id === id);
+      if (!m || !m.me) return;
+      m.deleted = true;
+      m.text = 'You deleted this message';
+      delete m.photo;
+      delete m.voice;
+      delete m.doc;
+      delete m.location;
+      delete m.contactCard;
+      delete m.replyTo;
+      st.activeMsgId = null;
+      render();
+    }
+
+    function openForward(id) {
+      st.forwardMsgId = id;
+      st.activeMsgId = null;
+      render();
+    }
+
+    function forwardToPeer(peerName) {
+      const orig = getMsgs().find(x => x.id === st.forwardMsgId);
+      if (!orig) return;
+      const copy = { ...orig, id: ++st.nextMsgId, me: true, forwarded: true, time: nowTime() };
+      delete copy.replyTo;
+      delete copy.edited;
+      getMsgs(peerName).push(copy);
+      const pObj = st.peers.find(p => p.name === peerName);
+      if (pObj) {
+        pObj.msg = msgPreview(copy);
+        pObj.time = copy.time;
+      }
+      st.forwardMsgId = null;
+      st.contact = peerName;
+      render();
+    }
+
+    function handlePhotoFiles(input) {
+      const files = Array.from((input && input.files) || []);
+      if (!files.length) return;
+      files.forEach(file => {
+        const reader = new FileReader();
+        reader.onload = e => pushMessage({ photo: e.target.result, text: '' });
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function handleDocumentFiles(input, asImageDoc = false) {
+      const files = Array.from((input && input.files) || []);
+      if (!files.length) return;
+      files.forEach(file => {
+        const url = URL.createObjectURL(file);
+        const ext = (file.name.split('.').pop() || 'FILE').toUpperCase();
+        pushMessage({
+          doc: {
+            name: file.name,
+            size: formatBytes(file.size),
+            ext,
+            type: file.type || (asImageDoc ? 'image/*' : 'application/octet-stream'),
+            url,
+            isImageDoc: asImageDoc || (file.type && file.type.startsWith('image/'))
+          },
+          text: ''
+        });
+      });
+    }
+
+    let camStream = null;
+    function stopCameraStream() {
+      if (camStream) {
+        camStream.getTracks().forEach(t => t.stop());
+        camStream = null;
+      }
+    }
+
+    async function openCameraModal() {
+      st.attachOpen = false;
+      st.cameraModal = true;
+      render();
+      try {
+        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+          camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+          const vid = document.getElementById('live-cam-video');
+          if (vid) vid.srcObject = camStream;
+        }
+      } catch (err) {
+        const note = document.getElementById('cam-fallback-note');
+        if (note) note.textContent = 'Camera permission unavailable here — pick a photo or snap a sample frame below.';
+      }
+    }
+
+    function captureLiveFrame() {
+      const vid = document.getElementById('live-cam-video');
+      if (vid && vid.videoWidth > 0) {
+        const canvas = document.createElement('canvas');
+        canvas.width = vid.videoWidth;
+        canvas.height = vid.videoHeight;
+        canvas.getContext('2d').drawImage(vid, 0, 0);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+        stopCameraStream();
+        st.cameraModal = false;
+        pushMessage({ photo: dataUrl, text: '' });
+      } else {
+        // Generate clean instant sample capture if hardware camera isn't attached
+        const c = document.createElement('canvas');
+        c.width = 480; c.height = 320;
+        const ctx = c.getContext('2d');
+        const g = ctx.createLinearGradient(0, 0, 480, 320);
+        g.addColorStop(0, '#18181b'); g.addColorStop(1, '#09090b');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, 480, 320);
+        ctx.fillStyle = '#34d399'; ctx.font = 'bold 20px sans-serif';
+        ctx.fillText('Encrypted Camera Capture', 110, 155);
+        ctx.fillStyle = '#a1a1aa'; ctx.font = '14px monospace';
+        ctx.fillText(nowTime() + ' · E2EE', 180, 185);
+        stopCameraStream();
+        st.cameraModal = false;
+        pushMessage({ photo: c.toDataURL('image/png'), text: '' });
+      }
+    }
+
+    function sendLocationNow() {
+      st.attachOpen = false;
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          pos => {
+            const lat = pos.coords.latitude.toFixed(5);
+            const lng = pos.coords.longitude.toFixed(5);
+            pushMessage({ location: { label: 'Current Location', coords: `${lat}, ${lng}`, lat, lng }, text: '' });
+          },
+          () => {
+            pushMessage({ location: { label: 'Shared Location (Demo GPS)', coords: '28.61390, 77.20900', lat: '28.61390', lng: '77.20900' }, text: '' });
+          },
+          { timeout: 3000 }
+        );
+      } else {
+        pushMessage({ location: { label: 'Shared Location', coords: '28.61390, 77.20900', lat: '28.61390', lng: '77.20900' }, text: '' });
+      }
+    }
+
+    function sendContactCard(name) {
+      st.contactPickerOpen = false;
+      st.attachOpen = false;
+      const handle = '@' + name.toLowerCase().replace(/\s+/g, '_');
+      pushMessage({ contactCard: { name, handle }, text: '' });
+    }
+
+    function toggleVoiceNote() {
+      if (!st.recordingVoice) {
+        st.recordingVoice = true;
+        render();
+        return;
+      }
+      st.recordingVoice = false;
+      pushMessage({ voice: '0:07', text: '' });
+    }
+
+    function renderUnlock() {
+      return `
+        <div class="min-h-[600px] flex flex-col items-center justify-center p-8 text-center">
+          <div class="space-y-7 w-full max-w-xs">
+            <!-- Profile Orbs (No boxes!) -->
+            <div class="flex items-center justify-center gap-5">
+              <button onclick="st.profile='Ayan'; go('home')" class="group flex flex-col items-center gap-2">
+                <div class="w-16 h-16 rounded-full liquid-orb flex items-center justify-center text-lg font-semibold shadow-2xl">A</div>
+                <span class="text-xs font-medium">Ayan</span>
+              </button>
+              <button onclick="st.profile='User B'; go('home')" class="group flex flex-col items-center gap-2 opacity-70 hover:opacity-100 transition">
+                <div class="w-16 h-16 rounded-full liquid-capsule flex items-center justify-center text-lg font-semibold">B</div>
+                <span class="text-xs txt-muted">User B</span>
+              </button>
+            </div>
+
+            <div class="space-y-1">
+              <div class="text-base font-semibold tracking-tight">Unlock ${st.profile}</div>
+              <div class="text-xs txt-muted">Zero-server isolated local vault</div>
+            </div>
+
+            <!-- Floating Passcode Pill -->
+            <div class="liquid-dock rounded-full p-1.5 pl-4 flex items-center gap-2">
+              <span class="txt-muted">${icons.lock}</span>
+              <input type="password" value="••••••" readonly class="bg-transparent text-xs flex-1 focus:outline-none tracking-widest min-w-0" />
+              <button onclick="go('home')" class="liquid-orb px-4 py-2 rounded-full text-xs font-semibold">Enter</button>
+            </div>
+
+            <div class="flex items-center justify-center gap-6 text-xs pt-2">
+              <button class="txt-muted hover:opacity-100">+ New Profile</button>
+              <button style="color: var(--danger);" class="opacity-85 hover:opacity-100">Panic Wipe</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPeerRows() {
+      const q = st.search.trim().toLowerCase();
+      const filtered = st.peers.filter(p => !q || p.name.toLowerCase().includes(q) || p.msg.toLowerCase().includes(q));
+      if (filtered.length === 0) return `<div class="text-xs txt-muted text-center py-8">No matching chats</div>`;
+      return filtered.map(p => {
+        const active = st.contact === p.name && st.screen === 'chat';
+        return `
+          <div class="py-1.5">
+            <button onclick="st.contact='${p.name}'; pUnreadClear('${p.name}'); go('chat')" class="w-full px-3 py-2 rounded-3xl flex items-center gap-3 text-left transition ${active ? 'liquid-capsule' : 'hover:bg-white/5'}">
+              <div class="w-11 h-11 rounded-full liquid-capsule flex items-center justify-center text-xs font-semibold shrink-0 relative">
+                ${p.name[0]}
+                ${p.online ? `<span class="w-2.5 h-2.5 rounded-full absolute bottom-0 right-0" style="background: var(--accent);"></span>` : ''}
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-semibold truncate">${p.name}</span>
+                  <span class="text-xs txt-muted shrink-0">${p.time}</span>
+                </div>
+                <div class="flex items-center justify-between gap-2 mt-0.5">
+                  <span class="text-xs txt-muted truncate">${p.msg}</span>
+                  ${p.unread ? `<span class="liquid-orb px-1.5 py-0.5 rounded-full text-xs font-bold leading-none shrink-0">${p.unread}</span>` : ''}
+                </div>
+              </div>
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function updateSearch(val) {
+      st.search = val;
+      const box = document.getElementById('peer-list');
+      if (box) box.innerHTML = renderPeerRows();
+    }
+
+    function renderBottomBar(activeKey) {
+      const totalUnread = st.peers.reduce((sum, p) => sum + (p.unread || 0), 0);
+      const phoneOutline = `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>`;
+      const phoneFilled = `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>`;
+      const chatsOutline = `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 10c0 3.04-2.91 5.5-6.5 5.5-.85 0-1.66-.14-2.4-.39L4 16.5l.88-2.44C3.72 13.07 3 11.61 3 10c0-3.04 2.91-5.5 6.5-5.5S16 6.96 16 10Z"/><path d="M15.5 15.2c.65.19 1.35.3 2.08.3.68 0 1.33-.11 1.92-.31L22 16.3l-.71-1.95c.93-.79 1.51-1.96 1.51-3.25 0-2.19-1.78-4.01-4.1-4.38"/></svg>`;
+      const chatsFilled = `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M16.5 11.2c0 3.04-2.91 5.5-6.5 5.5-.86 0-1.68-.14-2.43-.4L4 17.7l.98-2.55C3.76 14.12 3 12.74 3 11.2c0-3.04 2.91-5.5 6.5-5.5s7 2.46 7 5.5Z"/><path opacity="0.88" d="M17.7 7.8c2.47.46 4.3 2.27 4.3 4.45 0 1.24-.58 2.36-1.52 3.16l.74 1.96-2.58-1.02c-.57.19-1.2.29-1.85.29-.44 0-.87-.04-1.28-.12 1.29-1.02 2.19-2.52 2.19-4.31 0-1.6-.68-3.09-1.78-4.13.59-.2 1.19-.31 1.78-.28Z"/></svg>`;
+      const profileAvatar = `
+        <span class="relative inline-flex items-center justify-center w-5 h-5 rounded-full text-xs font-bold overflow-visible" style="background: rgba(255,255,255,0.20); border: 1px solid rgba(255,255,255,0.35);">
+          ${st.avatarUrl
+            ? `<img src="${st.avatarUrl}" alt="Profile" class="w-full h-full rounded-full object-cover" />`
+            : `<span class="w-full h-full rounded-full flex items-center justify-center">${st.profile[0]}</span>`
+          }
+          <span class="w-2 h-2 rounded-full absolute -top-0.5 -right-0.5" style="background: #22c55e;"></span>
+        </span>
+      `;
+
+      const items = [
+        { key: 'calls', label: 'Calls', icon: activeKey === 'calls' ? phoneFilled : phoneOutline },
+        {
+          key: 'home',
+          label: 'Chats',
+          icon: `
+            <span class="relative inline-flex items-center justify-center">
+              ${activeKey === 'home' ? chatsFilled : chatsOutline}
+              ${totalUnread > 0 ? `<span class="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full text-xs font-bold leading-none flex items-center justify-center" style="background: #22c55e; color: #052e16;">${totalUnread}</span>` : ''}
+            </span>
+          `
+        },
+        { key: 'settings', label: 'Profile', icon: profileAvatar }
+      ];
+
+      return `
+        <nav class="absolute bottom-3.5 left-3.5 right-3.5 z-20 flex justify-center pointer-events-none">
+          <div class="liquid-bar rounded-full p-1 flex items-center gap-1 w-full pointer-events-auto">
+            ${items.map(it => {
+              const active = activeKey === it.key;
+              return `
+                <button onclick="go('${it.key}')" class="relative z-10 flex-1 py-1.5 px-2.5 rounded-full flex flex-col items-center justify-center gap-1 text-xs transition ${active ? 'liquid-lens font-semibold' : 'opacity-90 hover:opacity-100'}">
+                  <span class="flex items-center justify-center h-5">${it.icon}</span>
+                  <span class="leading-none">${it.label}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </nav>
+      `;
+    }
+
+    function renderCallLogRows() {
+      return st.callLogs.map(c => {
+        const missed = c.status === 'missed';
+        return `
+          <div class="px-3 py-2.5 rounded-3xl flex items-center justify-between gap-3 hover:bg-white/5 transition">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-11 h-11 rounded-full liquid-capsule flex items-center justify-center text-xs font-semibold shrink-0">${c.name[0]}</div>
+              <div class="min-w-0">
+                <div class="text-xs font-semibold truncate" style="${missed ? 'color: var(--danger);' : ''}">${c.name}</div>
+                <div class="text-xs txt-muted flex items-center gap-1.5 mt-0.5">
+                  <span style="${missed ? 'color: var(--danger);' : 'color: var(--accent);'}">${c.dir === 'incoming' ? icons.arrowIn : icons.arrowOut}</span>
+                  <span>${c.kind === 'video' ? 'Video' : 'Voice'} · ${c.duration} · ${c.time}</span>
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="st.contact='${c.name}'; st.callType='voice'; go('call')" title="Voice Callback" class="liquid-capsule w-8 h-8 rounded-full flex items-center justify-center">${icons.phone}</button>
+              <button onclick="st.contact='${c.name}'; st.callType='video'; go('call')" title="Video Callback" class="liquid-orb w-8 h-8 rounded-full flex items-center justify-center">${icons.video}</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderLeftRail() {
+      const showingCalls = st.mode === 'desktop' && st.railTab === 'calls';
+      return `
+        <aside class="${st.mode === 'desktop' ? 'w-80 border-r pane-divider shrink-0' : 'w-full'} pane-left flex flex-col p-4 h-[600px] relative overflow-hidden">
+          <div class="space-y-4 flex-1 overflow-y-auto pb-24 pr-0.5">
+            <!-- Minimal Page Title Header -->
+            <div class="flex items-center justify-between px-1 pt-0.5">
+              <h2 class="text-xl font-bold tracking-tight">${showingCalls ? 'Calls' : 'Chats'}</h2>
+              ${showingCalls
+                ? `<button onclick="st.callType='video'; go('call')" title="New Call" class="liquid-bar liquid-bar-btn w-8 h-8 rounded-full flex items-center justify-center">${icons.video}</button>`
+                : `<button onclick="go('lobby')" title="New 1-Time Invite" class="liquid-bar liquid-bar-btn w-8 h-8 rounded-full flex items-center justify-center">${icons.plus}</button>`
+              }
+            </div>
+
+            ${showingCalls ? `
+              <div class="space-y-1">${renderCallLogRows()}</div>
+            ` : `
+              <!-- Floating Search Capsule -->
+              <div class="liquid-bar rounded-full px-3.5 py-2 flex items-center gap-2">
+                <span class="txt-muted">${icons.search}</span>
+                <input value="${st.search}" oninput="updateSearch(this.value)" type="text" placeholder="Search past chats..." class="bg-transparent text-xs flex-1 focus:outline-none min-w-0" />
+              </div>
+
+              <!-- Rimless Fluid Past-Chats List with subtle equal-margin dividers -->
+              <div id="peer-list" class="divide-y pane-divider">
+                ${renderPeerRows()}
+              </div>
+            `}
+          </div>
+
+          <!-- Floating Liquid Glass Bottom Bar -->
+          ${renderBottomBar(st.mode === 'mobile' ? 'home' : st.railTab)}
+        </aside>
+      `;
+    }
+
+    function renderCallsPage() {
+      return `
+        <main class="flex-1 flex flex-col p-5 h-[600px] relative overflow-hidden">
+          <div class="space-y-4 flex-1 overflow-y-auto pb-24">
+            <div class="flex items-center justify-between px-1 pt-0.5">
+              <h2 class="text-xl font-bold tracking-tight">Calls</h2>
+              <button onclick="st.callType='video'; go('call')" title="New Call" class="liquid-bar liquid-bar-btn w-8 h-8 rounded-full flex items-center justify-center">${icons.video}</button>
+            </div>
+            <div class="space-y-1">${renderCallLogRows()}</div>
+          </div>
+          ${st.mode === 'mobile' ? renderBottomBar('calls') : ''}
+        </main>
+      `;
+    }
+
+    function pUnreadClear(name) {
+      const target = st.peers.find(x => x.name === name);
+      if (target) target.unread = 0;
+    }
+
+    function renderHomeRight() {
+      return `
+        <main class="flex-1 flex flex-col items-center justify-center p-8 text-center min-h-[600px]">
+          <div class="max-w-xs space-y-5">
+            <div class="w-16 h-16 rounded-full liquid-orb mx-auto flex items-center justify-center shadow-2xl">
+              ${icons.chat}
+            </div>
+            <div class="space-y-1.5">
+              <div class="text-base font-semibold tracking-tight">Your Private Chats</div>
+              <div class="text-xs txt-muted leading-relaxed">
+                Select any past conversation on the left, or create a 1-time invite to connect with someone new.
+              </div>
+            </div>
+            <div class="flex items-center justify-center gap-2.5 pt-1">
+              <button onclick="go('lobby')" class="liquid-orb px-5 py-2.5 rounded-full text-xs font-semibold">+ New 1-Time Invite</button>
+              <button onclick="go('chat')" class="liquid-capsule px-5 py-2.5 rounded-full text-xs font-medium">Open ${st.contact}</button>
+            </div>
+          </div>
+        </main>
+      `;
+    }
+
+    function renderBubbleBody(m) {
+      if (m.deleted) {
+        return `<div class="italic opacity-65">🚫 ${m.text}</div>`;
+      }
+      let html = '';
+      if (m.forwarded) {
+        html += `<div class="text-xs opacity-65 flex items-center gap-1 mb-1">${icons.forward}<span>Forwarded</span></div>`;
+      }
+      if (m.replyTo) {
+        html += `
+          <div class="px-2.5 py-1.5 rounded-2xl mb-1.5 text-xs" style="background: rgba(0,0,0,0.22); border-left: 2px solid var(--accent);">
+            <div class="font-semibold opacity-90">${m.replyTo.sender}</div>
+            <div class="opacity-70 truncate">${m.replyTo.preview}</div>
+          </div>
+        `;
+      }
+      if (m.photo) {
+        html += `<img src="${m.photo}" alt="Photo" class="rounded-2xl max-h-44 mb-1 object-cover w-full" />`;
+      }
+      if (m.voice) {
+        html += `
+          <div class="flex items-center gap-2 py-0.5">
+            <span class="w-6 h-6 rounded-full liquid-capsule flex items-center justify-center shrink-0">${icons.micSm}</span>
+            <div class="flex items-center gap-0.5 h-4">
+              <span class="w-0.5 h-2 rounded-full bg-current opacity-60"></span>
+              <span class="w-0.5 h-3.5 rounded-full bg-current opacity-85"></span>
+              <span class="w-0.5 h-2.5 rounded-full bg-current opacity-70"></span>
+              <span class="w-0.5 h-4 rounded-full bg-current"></span>
+              <span class="w-0.5 h-2 rounded-full bg-current opacity-70"></span>
+              <span class="w-0.5 h-3 rounded-full bg-current opacity-85"></span>
+              <span class="w-0.5 h-1.5 rounded-full bg-current opacity-60"></span>
+            </div>
+            <span class="font-mono text-xs opacity-85">${m.voice}</span>
+          </div>
+        `;
+      }
+      if (m.doc) {
+        html += `
+          <a href="${m.doc.url}" download="${m.doc.name}" onclick="event.stopPropagation();" class="flex items-center gap-2.5 p-2 rounded-2xl transition hover:opacity-90" style="background: rgba(0,0,0,0.20);">
+            <div class="w-9 h-9 rounded-xl liquid-capsule flex items-center justify-center text-xs font-bold shrink-0">${m.doc.ext.slice(0,4)}</div>
+            <div class="min-w-0 flex-1 text-left">
+              <div class="text-xs font-semibold truncate">${m.doc.name}</div>
+              <div class="text-xs opacity-70">${m.doc.size} · ${m.doc.isImageDoc ? 'Image as Document' : 'Document'} · Tap to save</div>
+            </div>
+          </a>
+        `;
+      }
+      if (m.location) {
+        html += `
+          <a href="https://maps.google.com/?q=${m.location.lat},${m.location.lng}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation();" class="flex items-center gap-2.5 p-2 rounded-2xl transition hover:opacity-90" style="background: rgba(0,0,0,0.20);">
+            <div class="w-9 h-9 rounded-full liquid-orb flex items-center justify-center shrink-0">${icons.pin}</div>
+            <div class="min-w-0 text-left">
+              <div class="text-xs font-semibold truncate">${m.location.label}</div>
+              <div class="text-xs font-mono opacity-75 truncate">${m.location.coords}</div>
+            </div>
+          </a>
+        `;
+      }
+      if (m.contactCard) {
+        html += `
+          <div class="flex items-center justify-between gap-3 p-2 rounded-2xl" style="background: rgba(0,0,0,0.20);">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-9 h-9 rounded-full liquid-orb flex items-center justify-center text-xs font-bold shrink-0">${m.contactCard.name[0]}</div>
+              <div class="min-w-0 text-left">
+                <div class="text-xs font-semibold truncate">${m.contactCard.name}</div>
+                <div class="text-xs opacity-70 truncate">${m.contactCard.handle} · E2EE</div>
+              </div>
+            </div>
+            <button onclick="event.stopPropagation(); st.contact='${m.contactCard.name}'; render();" class="liquid-capsule px-2.5 py-1 rounded-full text-xs shrink-0">Chat</button>
+          </div>
+        `;
+      }
+      if (m.text) {
+        html += `<div>${m.text}</div>`;
+      }
+      return html;
+    }
+
+    function renderChat() {
+      const msgs = getMsgs();
+      const activeMsg = msgs.find(x => x.id === st.activeMsgId);
+      const hasText = st.draftText.length > 0;
+
+      return `
+        <main class="flex-1 flex flex-col justify-between h-[600px] relative overflow-hidden">
+          <!-- Floating Header Strip -->
+          <header class="px-5 pt-4 pb-3 flex items-center justify-between gap-2 shrink-0">
+            <div class="flex items-center gap-3 min-w-0">
+              ${st.mode === 'mobile' ? `<button onclick="go('home')" class="liquid-capsule w-9 h-9 rounded-full flex items-center justify-center shrink-0">${icons.back}</button>` : ''}
+              <div class="w-9 h-9 rounded-full liquid-orb flex items-center justify-center text-xs font-bold shrink-0">${st.contact[0]}</div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-sm font-semibold truncate">${st.contact}</span>
+                  <button onclick="go('settings')" class="inline-flex items-center gap-1 text-xs" style="color: var(--accent);">
+                    ${icons.shield}<span>Verified</span>
+                  </button>
+                </div>
+                <div class="text-xs txt-muted">Direct E2EE · Tap any message for actions</div>
+              </div>
+            </div>
+
+            <!-- Floating Action Capsule -->
+            <div class="liquid-capsule rounded-full p-1 flex items-center gap-1 shrink-0">
+              <button onclick="st.callType='voice'; go('call')" title="Voice Call" class="w-8 h-8 rounded-full flex items-center justify-center hover:bg-white/10 transition">${icons.phone}</button>
+              <button onclick="st.callType='video'; go('call')" title="Video Call" class="liquid-orb w-8 h-8 rounded-full flex items-center justify-center">${icons.video}</button>
+            </div>
+          </header>
+
+          <!-- Edge-to-Edge Open Chat Flow -->
+          <div onclick="if(st.activeMsgId){st.activeMsgId=null; render();}" class="flex-1 px-5 py-2 space-y-3 overflow-y-auto">
+            <div class="text-center pb-1">
+              <span class="text-xs txt-muted">Messages stay strictly on your devices</span>
+            </div>
+            ${msgs.map(m => {
+              const selected = st.activeMsgId === m.id;
+              return `
+                <div class="flex ${m.me ? 'justify-end' : 'justify-start'}">
+                  <div onclick="event.stopPropagation(); st.activeMsgId = (st.activeMsgId === ${m.id} ? null : ${m.id}); render();"
+                    class="cursor-pointer max-w-[78%] px-4 py-2.5 text-xs leading-relaxed backdrop-blur-xl shadow-sm transition ${m.me ? 'rounded-3xl rounded-br-md' : 'rounded-3xl rounded-bl-md'} ${selected ? 'ring-2 ring-white/50 scale-[1.01]' : ''}"
+                    style="background: ${m.me ? 'var(--bubble-me)' : 'var(--bubble-peer)'}; box-shadow: var(--specular); color: ${m.me && st.theme === 'light' ? '#ffffff' : 'var(--text)'};">
+                    ${renderBubbleBody(m)}
+                    <div class="text-xs opacity-65 text-right mt-1 flex items-center justify-end gap-1.5">
+                      ${m.edited && !m.deleted ? `<span>Edited</span>` : ''}
+                      <span>${m.time}</span>
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          <!-- Message Action Floating Bar (Edit / Reply / Forward / Delete) -->
+          ${activeMsg ? `
+            <div class="px-4 pb-2 z-20">
+              <div class="liquid-bar rounded-full px-2.5 py-1.5 flex items-center justify-around gap-1">
+                ${!activeMsg.deleted ? `<button onclick="startReply(${activeMsg.id})" class="relative z-10 px-2.5 py-1 rounded-full hover:bg-white/10 text-xs flex items-center gap-1">${icons.reply}<span>Reply</span></button>` : ''}
+                ${!activeMsg.deleted ? `<button onclick="openForward(${activeMsg.id})" class="relative z-10 px-2.5 py-1 rounded-full hover:bg-white/10 text-xs flex items-center gap-1">${icons.forward}<span>Forward</span></button>` : ''}
+                ${activeMsg.me && !activeMsg.deleted && activeMsg.text ? `<button onclick="startEdit(${activeMsg.id})" class="relative z-10 px-2.5 py-1 rounded-full hover:bg-white/10 text-xs flex items-center gap-1">${icons.edit}<span>Edit</span></button>` : ''}
+                <button onclick="deleteForMe(${activeMsg.id})" class="relative z-10 px-2.5 py-1 rounded-full hover:bg-white/10 text-xs flex items-center gap-1" style="color: var(--danger);">${icons.trash}<span>For Me</span></button>
+                ${activeMsg.me && !activeMsg.deleted ? `<button onclick="deleteForEveryone(${activeMsg.id})" class="relative z-10 px-2.5 py-1 rounded-full hover:bg-white/10 text-xs flex items-center gap-1" style="color: var(--danger);">${icons.trash}<span>Everyone</span></button>` : ''}
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- Reply or Edit Preview Strip above Composer -->
+          ${(st.replyTo || st.editingMsgId) ? `
+            <div class="px-4 pb-1.5">
+              <div class="liquid-capsule rounded-2xl px-3.5 py-2 flex items-center justify-between gap-2 text-xs">
+                <div class="min-w-0">
+                  <div class="font-semibold" style="color: var(--accent);">
+                    ${st.editingMsgId ? 'Editing sent message' : `Replying to ${st.replyTo.sender}`}
+                  </div>
+                  <div class="txt-muted truncate">${st.editingMsgId ? 'Update your message below and send' : st.replyTo.preview}</div>
+                </div>
+                <button onclick="st.replyTo=null; st.editingMsgId=null; st.draftText=''; render();" class="w-6 h-6 rounded-full liquid-capsule flex items-center justify-center shrink-0">${icons.close}</button>
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- + Attachment Menu Sheet (Photos, Camera, Location, Contact, Document) -->
+          ${st.attachOpen ? `
+            <div class="px-4 pb-2 z-20">
+              <div class="liquid-bar rounded-[28px] p-3 space-y-2.5">
+                <div class="relative z-10 flex items-center justify-between px-1">
+                  <span class="text-xs font-semibold">Attach Encrypted Item</span>
+                  <button onclick="st.attachOpen=false; st.docSubmenu=false; render();" class="w-6 h-6 rounded-full liquid-capsule flex items-center justify-center">${icons.close}</button>
+                </div>
+                <div class="relative z-10 grid grid-cols-5 gap-2 text-center">
+                  <label class="cursor-pointer flex flex-col items-center gap-1.5 p-2 rounded-2xl hover:bg-white/10 transition">
+                    <span class="w-10 h-10 rounded-full liquid-orb flex items-center justify-center">${icons.image}</span>
+                    <span class="text-xs">Photos</span>
+                    <input type="file" accept="image/*" multiple onchange="handlePhotoFiles(this)" class="hidden" />
+                  </label>
+                  <button onclick="openCameraModal()" class="flex flex-col items-center gap-1.5 p-2 rounded-2xl hover:bg-white/10 transition">
+                    <span class="w-10 h-10 rounded-full liquid-orb flex items-center justify-center">${icons.camera}</span>
+                    <span class="text-xs">Camera</span>
+                  </button>
+                  <button onclick="sendLocationNow()" class="flex flex-col items-center gap-1.5 p-2 rounded-2xl hover:bg-white/10 transition">
+                    <span class="w-10 h-10 rounded-full liquid-orb flex items-center justify-center">${icons.pin}</span>
+                    <span class="text-xs">Location</span>
+                  </button>
+                  <button onclick="st.contactPickerOpen=true; st.attachOpen=false; render();" class="flex flex-col items-center gap-1.5 p-2 rounded-2xl hover:bg-white/10 transition">
+                    <span class="w-10 h-10 rounded-full liquid-orb flex items-center justify-center">${icons.user}</span>
+                    <span class="text-xs">Contact</span>
+                  </button>
+                  <button onclick="st.docSubmenu=!st.docSubmenu; render();" class="flex flex-col items-center gap-1.5 p-2 rounded-2xl hover:bg-white/10 transition ${st.docSubmenu ? 'liquid-lens' : ''}">
+                    <span class="w-10 h-10 rounded-full liquid-orb flex items-center justify-center">${icons.doc}</span>
+                    <span class="text-xs">Document</span>
+                  </button>
+                </div>
+                ${st.docSubmenu ? `
+                  <div class="relative z-10 pt-2 border-t pane-divider flex flex-wrap gap-2">
+                    <label class="flex-1 cursor-pointer liquid-capsule py-2 px-3 rounded-full text-xs font-medium text-center">
+                      Any File (File Manager)
+                      <input type="file" accept="*/*" multiple onchange="handleDocumentFiles(this, false)" class="hidden" />
+                    </label>
+                    <label class="flex-1 cursor-pointer liquid-orb py-2 px-3 rounded-full text-xs font-semibold text-center">
+                      Image as Document
+                      <input type="file" accept="image/*" multiple onchange="handleDocumentFiles(this, true)" class="hidden" />
+                    </label>
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- Floating Liquid Composer Row (Collapsed Pill + External Camera/Mic -> Expands Right on 1st Letter) -->
+          <div class="p-4 pt-1 shrink-0">
+            <div id="composer-row" class="flex items-center gap-2 ${hasText ? 'has-text' : ''}">
+              <!-- + Attachment Button -->
+              <button onclick="st.attachOpen=!st.attachOpen; st.docSubmenu=false; render();" title="Attachments" class="liquid-bar liquid-bar-btn w-9 h-9 rounded-full flex items-center justify-center shrink-0">
+                <span class="relative z-10">${icons.plus}</span>
+              </button>
+
+              <!-- Collapsing / Expanding Message Pill -->
+              <div id="msg-pill" class="liquid-bar rounded-full px-3 py-1.5 flex items-center gap-1.5">
+                ${st.recordingVoice
+                  ? `<div class="relative z-10 flex-1 px-1 text-xs flex items-center gap-2 min-w-0" style="color: var(--danger);"><span class="w-2 h-2 rounded-full animate-pulse" style="background: var(--danger);"></span><span class="truncate">Recording voice… tap mic to send</span></div>`
+                  : `<input id="msg-in" value="${st.draftText.replace(/"/g, '&quot;')}" oninput="onMsgInput(this.value)" onkeydown="if(event.key==='Enter') send()" type="text" placeholder="Message..." class="relative z-10 flex-1 bg-transparent text-xs focus:outline-none min-w-0" />`
+                }
+                <button id="send-btn" onclick="send()" title="Send" class="relative z-10 liquid-orb h-[30px] rounded-full flex items-center justify-center">${icons.send}</button>
+              </div>
+
+              <!-- External Camera & Mic Orbs (Push & Collapse smoothly when typing starts) -->
+              <div id="ext-media-btns" class="flex items-center gap-1.5">
+                <button onclick="openCameraModal()" title="Capture Photo" class="liquid-bar liquid-bar-btn w-9 h-9 rounded-full flex items-center justify-center shrink-0">
+                  <span class="relative z-10">${icons.camera}</span>
+                </button>
+                <button onclick="toggleVoiceNote()" title="Voice Message" class="liquid-bar liquid-bar-btn w-9 h-9 rounded-full flex items-center justify-center shrink-0" style="${st.recordingVoice ? 'background: var(--danger); border-color: transparent;' : ''}">
+                  <span class="relative z-10">${icons.micSm}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Live Camera Capture Modal -->
+          ${st.cameraModal ? `
+            <div class="absolute inset-0 z-30 flex items-center justify-center p-5" style="background: rgba(0,0,0,0.72); backdrop-filter: blur(18px);">
+              <div class="liquid-bar rounded-[30px] p-4 w-full max-w-xs space-y-3 text-center">
+                <div class="relative z-10 flex items-center justify-between">
+                  <span class="text-xs font-semibold">Camera Capture</span>
+                  <button onclick="stopCameraStream(); st.cameraModal=false; render();" class="w-7 h-7 rounded-full liquid-capsule flex items-center justify-center">${icons.close}</button>
+                </div>
+                <video id="live-cam-video" autoplay playsinline muted class="relative z-10 w-full h-44 rounded-2xl object-cover bg-black"></video>
+                <div id="cam-fallback-note" class="relative z-10 text-xs txt-muted">Point camera or pick a photo directly</div>
+                <div class="relative z-10 flex items-center justify-center gap-2">
+                  <button onclick="captureLiveFrame()" class="liquid-orb px-4 py-2 rounded-full text-xs font-semibold">Capture &amp; Send</button>
+                  <label class="liquid-capsule px-3.5 py-2 rounded-full text-xs cursor-pointer">
+                    Device Cam
+                    <input type="file" accept="image/*" capture="environment" onchange="stopCameraStream(); st.cameraModal=false; handlePhotoFiles(this);" class="hidden" />
+                  </label>
+                </div>
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- Contact Card Picker Modal -->
+          ${st.contactPickerOpen ? `
+            <div class="absolute inset-0 z-30 flex items-center justify-center p-5" style="background: rgba(0,0,0,0.72); backdrop-filter: blur(18px);">
+              <div class="liquid-bar rounded-[30px] p-4 w-full max-w-xs space-y-3">
+                <div class="relative z-10 flex items-center justify-between">
+                  <span class="text-xs font-semibold">Share Contact</span>
+                  <button onclick="st.contactPickerOpen=false; render();" class="w-7 h-7 rounded-full liquid-capsule flex items-center justify-center">${icons.close}</button>
+                </div>
+                <div class="relative z-10 divide-y pane-divider max-h-60 overflow-y-auto">
+                  ${st.peers.map(p => `
+                    <button onclick="sendContactCard('${p.name}')" class="w-full py-2.5 flex items-center justify-between text-left hover:opacity-80">
+                      <div class="flex items-center gap-2.5">
+                        <div class="w-8 h-8 rounded-full liquid-capsule flex items-center justify-center text-xs font-semibold">${p.name[0]}</div>
+                        <span class="text-xs font-medium">${p.name}</span>
+                      </div>
+                      <span class="text-xs" style="color: var(--accent);">Send</span>
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- Forward To Contact Modal -->
+          ${st.forwardMsgId ? `
+            <div class="absolute inset-0 z-30 flex items-center justify-center p-5" style="background: rgba(0,0,0,0.72); backdrop-filter: blur(18px);">
+              <div class="liquid-bar rounded-[30px] p-4 w-full max-w-xs space-y-3">
+                <div class="relative z-10 flex items-center justify-between">
+                  <span class="text-xs font-semibold">Forward Message To</span>
+                  <button onclick="st.forwardMsgId=null; render();" class="w-7 h-7 rounded-full liquid-capsule flex items-center justify-center">${icons.close}</button>
+                </div>
+                <div class="relative z-10 divide-y pane-divider max-h-60 overflow-y-auto">
+                  ${st.peers.map(p => `
+                    <button onclick="forwardToPeer('${p.name}')" class="w-full py-2.5 flex items-center justify-between text-left hover:opacity-80">
+                      <div class="flex items-center gap-2.5">
+                        <div class="w-8 h-8 rounded-full liquid-capsule flex items-center justify-center text-xs font-semibold">${p.name[0]}</div>
+                        <span class="text-xs font-medium">${p.name}</span>
+                      </div>
+                      <span class="liquid-orb px-3 py-1 rounded-full text-xs font-semibold">Send</span>
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+          ` : ''}
+        </main>
+      `;
+    }
+
+    function renderInvite() {
+      return `
+        <main class="flex-1 flex flex-col items-center justify-center p-6 text-center min-h-[600px] relative">
+          ${st.mode === 'mobile' ? `<button onclick="go('chat')" class="liquid-capsule w-9 h-9 rounded-full flex items-center justify-center absolute top-4 left-4">${icons.back}</button>` : ''}
+          <div class="max-w-xs w-full space-y-5">
+            <div class="space-y-1">
+              <div class="text-base font-semibold tracking-tight">One-Time Invite</div>
+              <div class="text-xs txt-muted">Expires immediately after ${st.contact === 'Rahul' ? 'your friend' : 'they'} join</div>
+            </div>
+
+            <!-- Floating QR Orb Surface -->
+            <div class="liquid-dock rounded-[36px] p-6 inline-flex flex-col items-center gap-4">
+              <div class="p-3 rounded-3xl bg-white shadow-lg">
+                <svg width="128" height="128" viewBox="0 0 28 28" xmlns="http://www.w3.org/2000/svg" aria-label="QR Code">
+                  <rect width="28" height="28" fill="#ffffff"/>
+                  <path d="M2,2 h7 v7 h-7 z M3,3 v5 h5 v-5 z M4,4 h3 v3 h-3 z M19,2 h7 v7 h-7 z M20,3 v5 h5 v-5 z M21,4 h3 v3 h-3 z M2,19 h7 v7 h-7 z M3,20 v5 h5 v-5 z M4,21 h3 v3 h-3 z M11,2 h2 v2 h-2 z M15,2 h2 v4 h-2 z M11,6 h3 v2 h-3 z M2,11 h4 v2 h-4 z M8,11 h3 v3 h-3 z M13,10 h4 v4 h-4 z M19,11 h2 v3 h-2 z M23,11 h3 v2 h-3 z M11,16 h2 v3 h-2 z M15,16 h5 v2 h-5 z M22,15 h4 v4 h-4 z M12,21 h4 v2 h-4 z M18,20 h3 v4 h-3 z M23,21 h3 v5 h-3 z M11,24 h5 v2 h-5 z" fill="#0b1422"/>
+                </svg>
+              </div>
+              <div class="text-xs font-mono txt-muted">veil.workers.dev/#inv=9f2a…</div>
+            </div>
+
+            <div class="flex items-center justify-center gap-3">
+              <button onclick="go('chat')" class="liquid-orb px-5 py-2.5 rounded-full text-xs font-semibold">Copy Link</button>
+              <button onclick="go('chat')" class="liquid-capsule px-5 py-2.5 rounded-full text-xs font-medium">Scan QR</button>
+            </div>
+          </div>
+        </main>
+      `;
+    }
+
+    function renderCall() {
+      return `
+        <main class="flex-1 flex flex-col justify-between p-5 min-h-[600px] relative">
+          <!-- Floating Call Status & Mode Pill -->
+          <div class="flex items-center justify-between gap-2 z-10">
+            <div class="liquid-capsule px-3.5 py-1.5 rounded-full inline-flex items-center gap-2 text-xs">
+              <span style="color: var(--accent);">${icons.shield}</span>
+              <span>DTLS-SRTP · 02:18</span>
+            </div>
+            <div class="liquid-capsule p-0.5 rounded-full inline-flex items-center gap-0.5 text-xs">
+              <button onclick="st.callType='incoming'; render()" class="px-2.5 py-1 rounded-full ${st.callType==='incoming' ? 'liquid-orb font-semibold' : 'txt-muted'}">Ring</button>
+              <button onclick="st.callType='voice'; render()" class="px-2.5 py-1 rounded-full ${st.callType==='voice' ? 'liquid-orb font-semibold' : 'txt-muted'}">Voice</button>
+              <button onclick="st.callType='video'; render()" class="px-2.5 py-1 rounded-full ${st.callType==='video' ? 'liquid-orb font-semibold' : 'txt-muted'}">Video</button>
+            </div>
+          </div>
+
+          <!-- Open Fluid Stage (No box around the caller!) -->
+          <div class="flex-1 flex flex-col items-center justify-center text-center relative my-4">
+            <div class="${st.callType !== 'video' ? 'aura-ring' : ''}">
+              <div class="w-24 h-24 rounded-full liquid-orb flex items-center justify-center text-3xl font-bold shadow-2xl">${st.contact[0]}</div>
+            </div>
+            <div class="mt-5 space-y-1">
+              <div class="text-lg font-semibold tracking-tight">${st.contact}</div>
+              <div class="text-xs txt-muted">
+                ${st.callType === 'incoming' ? 'Incoming encrypted call…' : st.callType === 'voice' ? (st.muted ? 'Muted' : 'Direct P2P Voice') : (st.sharing ? 'Sharing Screen' : 'Direct P2P Video')}
+              </div>
+            </div>
+
+            ${st.callType === 'video' ? `
+              <!-- Floating Liquid Self PiP -->
+              <div class="liquid-dock absolute bottom-2 right-2 w-24 h-32 rounded-3xl flex items-center justify-center text-xs txt-muted">
+                ${st.camOff ? 'Cam Off' : 'You'}
+              </div>
+            ` : ''}
+          </div>
+
+          <!-- Circular Floating Glass Call Orbs -->
+          <div class="flex justify-center z-10">
+            ${st.callType === 'incoming' ? `
+              <div class="flex items-center gap-5">
+                <button onclick="go('chat')" class="w-14 h-14 rounded-full flex items-center justify-center text-white shadow-xl" style="background: var(--danger);">${icons.endCall}</button>
+                <button onclick="st.callType='video'; render()" class="w-14 h-14 rounded-full liquid-orb flex items-center justify-center shadow-xl">${icons.video}</button>
+              </div>
+            ` : `
+              <div class="liquid-dock rounded-full px-3 py-2 flex items-center gap-2.5">
+                <button onclick="st.muted=!st.muted; render()" title="Mute" class="liquid-capsule w-11 h-11 rounded-full flex items-center justify-center">${st.muted ? icons.micOff : icons.mic}</button>
+                <button onclick="st.camOff=!st.camOff; render()" title="Camera" class="liquid-capsule w-11 h-11 rounded-full flex items-center justify-center">${icons.video}</button>
+                ${st.mode === 'mobile'
+                  ? `<button title="Flip Camera" class="liquid-capsule w-11 h-11 rounded-full flex items-center justify-center">${icons.flip}</button>`
+                  : `<button onclick="st.sharing=!st.sharing; render()" title="Share Screen" class="liquid-capsule w-11 h-11 rounded-full flex items-center justify-center">${icons.screen}</button>`
+                }
+                <button onclick="go('chat')" title="Chat" class="liquid-capsule w-11 h-11 rounded-full flex items-center justify-center">${icons.chat}</button>
+                <button onclick="go('chat')" title="End Call" class="w-11 h-11 rounded-full flex items-center justify-center text-white" style="background: var(--danger);">${icons.endCall}</button>
+              </div>
+            `}
+          </div>
+        </main>
+      `;
+    }
+
+    function renderToggle(val, expr) {
+      return `
+        <button onclick="${expr}; render();" class="w-10 h-6 rounded-full p-0.5 transition flex items-center ${val ? 'justify-end' : 'justify-start'}" style="background: ${val ? 'var(--accent)' : 'var(--liquid-strong)'};">
+          <span class="w-5 h-5 rounded-full bg-white shadow"></span>
+        </button>
+      `;
+    }
+
+    function renderSettingsDetail() {
+      const titles = {
+        account: 'Account Settings',
+        privacy: 'Privacy Settings',
+        appearance: 'Appearance Settings',
+        notifications: 'Notifications Settings',
+        storage: 'Storage & Data Settings'
+      };
+      let rows = '';
+      if (st.settingsCat === 'account') {
+        rows = `
+          <div class="py-3.5 flex items-center justify-between gap-3">
+            <div><div class="text-xs font-semibold">Display Name</div><div class="text-xs txt-muted">${st.profile} (Local only)</div></div>
+            <button onclick="st.profile = st.profile==='Ayan' ? 'Ayan K.' : 'Ayan'; render();" class="liquid-capsule px-3 py-1 rounded-full text-xs">Edit</button>
+          </div>
+          <div class="py-3.5 flex items-center justify-between gap-3">
+            <div><div class="text-xs font-semibold">Auto-Lock Timeout</div><div class="text-xs txt-muted">Locks local encrypted vault</div></div>
+            <button onclick="const o=['Immediate','1 min','5 min','Never']; st.prefs.lockTimeout=o[(o.indexOf(st.prefs.lockTimeout)+1)%o.length]; render();" class="liquid-capsule px-3 py-1 rounded-full text-xs">${st.prefs.lockTimeout}</button>
+          </div>
+          <div class="py-3.5 flex items-center justify-between gap-3">
+            <div><div class="text-xs font-semibold">Switch / Add Isolated Profile</div><div class="text-xs txt-muted">Separate vault on same device</div></div>
+            <button onclick="go('lock')" class="liquid-capsule px-3 py-1 rounded-full text-xs">Profiles</button>
+          </div>
+          <div class="py-3.5 flex items-center justify-between gap-3">
+            <div><div class="text-xs font-semibold">Link Another Device</div><div class="text-xs txt-muted">Transfer keypair via QR</div></div>
+            <button onclick="go('lobby')" class="liquid-orb px-3 py-1 rounded-full text-xs font-semibold">Show QR</button>
+          </div>
+        `;
+      } else if (st.settingsCat === 'privacy') {
+        rows = `
+          <div class="py-3.5 flex items-center justify-between gap-3">
+            <div><div class="text-xs font-semibold">Safety Number · ${st.contact}</div><div class="text-xs font-mono txt-muted">4A91 · 88C2 · 19F0 · 7D3E</div></div>
+            <button onclick="st.verified=!st.verified; render();" class="liquid-capsule px-3 py-1 rounded-full text-xs" style="color: var(--accent);">${st.verified ? 'Verified' : 'Verify'}</button>
+          </div>
+          <div class="py-3.5 flex items-center justify-between gap-3">
+            <div><div class="text-xs font-semibold">Default Disappearing Messages</div><div class="text-xs txt-muted">Auto-delete timer for new chats</div></div>
+            <button onclick="const d=['Off','30s','5m','1h','24h']; st.prefs.disappearing=d[(d.indexOf(st.prefs.disappearing)+1)%d.length]; render();" class="liquid-capsule px-3 py-1 rounded-full text-xs">${st.prefs.disappearing}</button>
+          </div>
+          <div class="py-3.5 flex items-center justify-between gap-3">
+            <div><div class="text-xs font-semibold">Read Receipts</div><div class="text-xs txt-muted">Encrypted seen status</div></div>
+            ${renderToggle(st.prefs.readReceipts, 'st.prefs.readReceipts=!st.prefs.readReceipts')}
+          </div>
+          <div class="py-3.5 flex items-center justify-between gap-3">
+            <div><div class="text-xs font-semibold">STUN Traversal</div><div class="text-xs txt-muted">Helps direct P2P calls connect</div></div>
+            ${renderToggle(st.prefs.stunEnabled, 'st.prefs.stunEnabled=!st.prefs.stunEnabled')}
+          </div>
+          <div class="py-3.5 flex items-center justify-between gap-3">
+            <div><div class="text-xs font-semibold">Emergency Reset</div><div class="text-xs txt-muted">Wipe local keys &amp; chats</div></div>
+            <button onclick="go('lock')" class="px-3 py-1 rounded-full text-xs font-semibold text-white" style="background: var(--danger);">Panic Wipe</button>
+          </div>
+        `;
+      } else if (st.settingsCat === 'appearance') {
+        rows = `
+          <div class="py-3.5 flex items-center justify-between gap-3">
+            <div><div class="text-xs font-semibold">Theme</div><div class="text-xs txt-muted">Dark Gradient or Light Frost</div></div>
+            <button onclick="setTheme(st.theme==='dark'?'light':'dark')" class="liquid-capsule px-3 py-1 rounded-full text-xs">${st.theme === 'dark' ? 'Dark Gradient' : 'Light Frost'}</button>
+          </div>
+          <div class="py-3.5 flex items-center justify-between gap-3">
+            <div><div class="text-xs font-semibold">Chat Text Size</div><div class="text-xs txt-muted">Scales message bubbles</div></div>
+            <button onclick="const s=['Compact','Standard','Large']; st.prefs.textSize=s[(s.indexOf(st.prefs.textSize)+1)%s.length]; render();" class="liquid-capsule px-3 py-1 rounded-full text-xs">${st.prefs.textSize}</button>
+          </div>
+          <div class="py-3.5 flex items-center justify-between gap-3">
+            <div><div class="text-xs font-semibold">Liquid Glass Dock</div><div class="text-xs txt-muted">Dense smoked-glass translucency</div></div>
+            <span class="text-xs txt-muted">82% Opacity</span>
+          </div>
+        `;
+      } else if (st.settingsCat === 'notifications') {
+        rows = `
+          <div class="py-3.5 flex items-center justify-between gap-3">
+            <div><div class="text-xs font-semibold">In-App Sounds &amp; Ringtone</div><div class="text-xs txt-muted">Chimes for calls and messages</div></div>
+            ${renderToggle(st.prefs.sounds, 'st.prefs.sounds=!st.prefs.sounds')}
+          </div>
+          <div class="py-3.5 flex items-center justify-between gap-3">
+            <div><div class="text-xs font-semibold">Notification Previews</div><div class="text-xs txt-muted">What shows on lock screen alerts</div></div>
+            <button onclick="const p=['Name & Text','Name Only','Hidden']; st.prefs.previews=p[(p.indexOf(st.prefs.previews)+1)%p.length]; render();" class="liquid-capsule px-3 py-1 rounded-full text-xs">${st.prefs.previews}</button>
+          </div>
+          <div class="py-3.5 flex items-center justify-between gap-3">
+            <div><div class="text-xs font-semibold">Desktop / PWA Alerts</div><div class="text-xs txt-muted">Notify when window is minimized</div></div>
+            ${renderToggle(st.prefs.pushAlerts, 'st.prefs.pushAlerts=!st.prefs.pushAlerts')}
+          </div>
+        `;
+      } else if (st.settingsCat === 'storage') {
+        rows = `
+          <div class="py-3.5 flex items-center justify-between gap-3">
+            <div><div class="text-xs font-semibold">Local Device Usage</div><div class="text-xs txt-muted">Zero bytes stored on Cloudflare</div></div>
+            <span class="text-xs font-mono" style="color: var(--accent);">12.4 MB</span>
+          </div>
+          <div class="py-3.5 flex items-center justify-between gap-3">
+            <div><div class="text-xs font-semibold">Auto-Download Encrypted Media</div><div class="text-xs txt-muted">Photos &amp; files from contacts</div></div>
+            <button onclick="const m=['Wi-Fi Only','Always','Never']; st.prefs.autoMedia=m[(m.indexOf(st.prefs.autoMedia)+1)%m.length]; render();" class="liquid-capsule px-3 py-1 rounded-full text-xs">${st.prefs.autoMedia}</button>
+          </div>
+          <div class="py-3.5 flex items-center justify-between gap-3">
+            <div><div class="text-xs font-semibold">Encrypted .vault Backup</div><div class="text-xs txt-muted">Transfer across iOS, Android, Mac, Win</div></div>
+            <div class="flex gap-1.5">
+              <button class="liquid-orb px-3 py-1 rounded-full text-xs font-semibold">Export</button>
+              <button class="liquid-capsule px-3 py-1 rounded-full text-xs">Import</button>
+            </div>
+          </div>
+          <div class="py-3.5 flex items-center justify-between gap-3">
+            <div><div class="text-xs font-semibold">Clear Cached Media</div><div class="text-xs txt-muted">Keeps all text chats intact</div></div>
+            <button class="liquid-capsule px-3 py-1 rounded-full text-xs">Clear 8.1 MB</button>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="space-y-4">
+          <div class="flex items-center gap-2.5">
+            <button onclick="st.settingsCat=null; render();" class="liquid-capsule w-8 h-8 rounded-full flex items-center justify-center shrink-0">${icons.back}</button>
+            <div class="text-sm font-semibold">${titles[st.settingsCat]}</div>
+          </div>
+          <div class="divide-y pane-divider">${rows}</div>
+        </div>
+      `;
+    }
+
+    function handleAvatarPick(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        st.avatarUrl = e.target.result;
+        render();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function saveProfileEdit() {
+      const n = document.getElementById('edit-name')?.value.trim();
+      let u = document.getElementById('edit-username')?.value.trim();
+      const s = document.getElementById('edit-status')?.value.trim();
+      if (n) st.profile = n;
+      if (u) {
+        if (!u.startsWith('@')) u = '@' + u;
+        st.username = u;
+      }
+      if (s !== undefined) st.statusNote = s;
+      st.editingProfile = false;
+      render();
+    }
+
+    function renderProfileAvatarCircle(sizeClass = 'w-24 h-24') {
+      if (st.avatarUrl) {
+        return `<img src="${st.avatarUrl}" alt="Profile Picture" class="${sizeClass} rounded-full object-cover shadow-2xl" style="border: 1.5px solid rgba(255,255,255,0.18);" />`;
+      }
+      return `
+        <div class="${sizeClass} rounded-full flex items-center justify-center shadow-2xl overflow-hidden" style="background: radial-gradient(circle at 50% 30%, #2a2a2e 0%, #09090b 75%); border: 1.5px solid rgba(255,255,255,0.16);">
+          <svg class="w-16 h-16 opacity-90" viewBox="0 0 64 64" fill="none">
+            <circle cx="32" cy="24" r="11" fill="url(#pgrad)"/>
+            <path d="M13 54c1.8-10.5 9.5-16 19-16s17.2 5.5 19 16" fill="url(#pgrad)"/>
+            <defs>
+              <linearGradient id="pgrad" x1="32" y1="12" x2="32" y2="56" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#e5e7eb"/>
+                <stop offset="1" stop-color="#52525b"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+      `;
+    }
+
+    function renderOverviewHero() {
+      if (st.sharingProfile) {
+        return `
+          <div class="text-center space-y-4 py-2">
+            <div class="flex items-center justify-between">
+              <button onclick="st.sharingProfile=false; render();" class="liquid-capsule w-8 h-8 rounded-full flex items-center justify-center">${icons.back}</button>
+              <div class="text-xs font-semibold">Share 1-Time Invite QR</div>
+              <span class="w-8"></span>
+            </div>
+
+            <div class="liquid-dock rounded-[32px] p-5 inline-flex flex-col items-center gap-3">
+              <div class="p-3 rounded-2xl bg-white shadow-lg">
+                <svg width="136" height="136" viewBox="0 0 28 28" xmlns="http://www.w3.org/2000/svg" aria-label="Invite QR Code">
+                  <rect width="28" height="28" fill="#ffffff"/>
+                  <path d="M2,2 h7 v7 h-7 z M3,3 v5 h5 v-5 z M4,4 h3 v3 h-3 z M19,2 h7 v7 h-7 z M20,3 v5 h5 v-5 z M21,4 h3 v3 h-3 z M2,19 h7 v7 h-7 z M3,20 v5 h5 v-5 z M4,21 h3 v3 h-3 z M11,2 h2 v2 h-2 z M15,2 h2 v4 h-2 z M11,6 h3 v2 h-3 z M2,11 h4 v2 h-4 z M8,11 h3 v3 h-3 z M13,10 h4 v4 h-4 z M19,11 h2 v3 h-2 z M23,11 h3 v2 h-3 z M11,16 h2 v3 h-2 z M15,16 h5 v2 h-5 z M22,15 h4 v4 h-4 z M12,21 h4 v2 h-4 z M18,20 h3 v4 h-3 z M23,21 h3 v5 h-3 z M11,24 h5 v2 h-5 z" fill="#0b1422"/>
+                </svg>
+              </div>
+              <div class="text-xs font-semibold">${st.profile} <span class="txt-muted font-normal">${st.username}</span></div>
+              <div class="text-xs font-mono txt-muted">veil.workers.dev/#inv=9f2a8c...</div>
+            </div>
+
+            <div class="flex items-center justify-center gap-2.5">
+              <button onclick="st.sharingProfile=false; render();" class="liquid-orb px-5 py-2 rounded-full text-xs font-semibold">Copy Invite Link</button>
+              <button onclick="st.sharingProfile=false; render();" class="liquid-capsule px-5 py-2 rounded-full text-xs font-medium">Done</button>
+            </div>
+          </div>
+        `;
+      }
+
+      if (st.editingProfile) {
+        return `
+          <div class="space-y-4 py-1">
+            <div class="flex items-center justify-between">
+              <button onclick="st.editingProfile=false; render();" class="liquid-capsule px-3 py-1 rounded-full text-xs">Cancel</button>
+              <div class="text-xs font-semibold">Edit Profile</div>
+              <button onclick="saveProfileEdit()" class="liquid-orb px-3.5 py-1 rounded-full text-xs font-semibold">Save</button>
+            </div>
+
+            <div class="flex flex-col items-center gap-2.5">
+              ${renderProfileAvatarCircle('w-20 h-20')}
+              <label class="liquid-capsule px-3.5 py-1.5 rounded-full text-xs font-medium cursor-pointer">
+                Change Profile Picture
+                <input type="file" accept="image/*" onchange="handleAvatarPick(this)" class="hidden" />
+              </label>
+            </div>
+
+            <div class="space-y-3">
+              <div>
+                <label class="block text-xs txt-muted mb-1">Display Name</label>
+                <input id="edit-name" type="text" value="${st.profile}" class="w-full liquid-capsule px-3.5 py-2 rounded-full text-xs bg-transparent focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs txt-muted mb-1">Username</label>
+                <input id="edit-username" type="text" value="${st.username}" class="w-full liquid-capsule px-3.5 py-2 rounded-full text-xs bg-transparent focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs txt-muted mb-1">Status Thought</label>
+                <input id="edit-status" type="text" value="${st.statusNote}" class="w-full liquid-capsule px-3.5 py-2 rounded-full text-xs bg-transparent focus:outline-none" />
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="flex flex-col items-center text-center pt-1 pb-2">
+          <!-- Floating Status Thought Bubble right above Avatar -->
+          <div class="relative mb-2 max-w-[260px]">
+            <button onclick="st.editingProfile=true; render();" class="liquid-capsule px-4 py-2.5 rounded-[24px] text-xs leading-snug text-center block relative z-10">
+              ${st.statusNote || 'Tap to add a status...'}
+            </button>
+            <!-- Speech / thought tail dot overlapping avatar top -->
+            <span class="w-3.5 h-3.5 rounded-full absolute -bottom-1.5 left-10 liquid-capsule z-0"></span>
+          </div>
+
+          <!-- Circular Profile Picture -->
+          <div class="-mt-1">${renderProfileAvatarCircle('w-24 h-24')}</div>
+
+          <!-- Display Name + Green + Badge & Username -->
+          <div class="mt-3 flex items-center justify-center gap-1.5">
+            <span class="text-lg font-bold tracking-tight">${st.profile}</span>
+            <button onclick="st.editingProfile=true; render();" title="Update Status" class="w-4 h-4 rounded-full flex items-center justify-center text-xs font-bold leading-none" style="border: 1.5px solid #22c55e; color: #22c55e;">+</button>
+          </div>
+          <div class="text-xs txt-muted mt-0.5">${st.username}</div>
+
+          <!-- Edit & Share Pill Buttons -->
+          <div class="grid grid-cols-2 gap-2.5 w-full mt-4">
+            <button onclick="st.editingProfile=true; render();" class="liquid-bar liquid-bar-btn py-2.5 rounded-full text-xs font-semibold">Edit</button>
+            <button onclick="st.sharingProfile=true; render();" class="liquid-bar liquid-bar-btn py-2.5 rounded-full text-xs font-semibold">Share</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSettings() {
+      const cats = [
+        { id: 'account', label: 'Account Settings', sub: 'Display name, auto-lock, profiles, device QR', icon: icons.user },
+        { id: 'privacy', label: 'Privacy Settings', sub: 'Safety numbers, disappearing timer, STUN/P2P', icon: icons.shield },
+        { id: 'appearance', label: 'Appearance Settings', sub: 'Dark gradient, light frost, text size', icon: icons.palette },
+        { id: 'notifications', label: 'Notifications Settings', sub: 'Ringtones, lock-screen previews, alerts', icon: icons.bell },
+        { id: 'storage', label: 'Storage and Data Settings', sub: '12.4 MB local, .vault backup, media cache', icon: icons.database }
+      ];
+
+      return `
+        <main class="flex-1 p-5 flex flex-col h-[600px] relative overflow-hidden">
+          <div class="w-full max-w-md mx-auto space-y-5 pt-0.5 flex-1 overflow-y-auto pb-24">
+            <div class="flex items-center justify-between px-1">
+              <h2 class="text-xl font-bold tracking-tight">Profile</h2>
+            </div>
+
+            <!-- Profile Sub-Tabs: Overview | Settings -->
+            <div class="liquid-bar rounded-full p-1 flex items-center gap-1">
+              <button onclick="st.profileTab='overview'; st.settingsCat=null; st.editingProfile=false; st.sharingProfile=false; render();" class="relative z-10 flex-1 py-1.5 rounded-full text-xs font-medium transition ${st.profileTab==='overview' ? 'liquid-lens font-semibold' : 'opacity-85 hover:opacity-100'}">Overview</button>
+              <button onclick="st.profileTab='settings'; st.editingProfile=false; st.sharingProfile=false; render();" class="relative z-10 flex-1 py-1.5 rounded-full text-xs font-medium transition ${st.profileTab==='settings' ? 'liquid-lens font-semibold' : 'opacity-85 hover:opacity-100'}">Settings</button>
+            </div>
+
+            ${st.profileTab === 'overview' ? `
+              ${renderOverviewHero()}
+              ${(st.editingProfile || st.sharingProfile) ? '' : `
+                <div class="divide-y pane-divider pt-1">
+                  <div class="py-3.5 flex items-center justify-between gap-3">
+                    <div>
+                      <div class="text-xs font-semibold">Safety Number · ${st.contact}</div>
+                      <div class="text-xs font-mono txt-muted mt-0.5">4A91 · 88C2 · 19F0 · 7D3E</div>
+                    </div>
+                    <button onclick="st.verified=!st.verified; render()" class="liquid-capsule px-3.5 py-1.5 rounded-full text-xs font-medium" style="color: var(--accent);">
+                      ${st.verified ? 'Verified' : 'Verify'}
+                    </button>
+                  </div>
+
+                  <div class="py-3.5 flex items-center justify-between gap-3">
+                    <div>
+                      <div class="text-xs font-semibold">Transfer Across Devices</div>
+                      <div class="text-xs txt-muted mt-0.5">Password-locked .vault file</div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <button class="liquid-orb px-3.5 py-1.5 rounded-full text-xs font-semibold">Export</button>
+                      <button class="liquid-capsule px-3.5 py-1.5 rounded-full text-xs font-medium">Import</button>
+                    </div>
+                  </div>
+
+                  <div class="py-3.5 flex items-center justify-between gap-3">
+                    <div>
+                      <div class="text-xs font-semibold">Isolated Profiles</div>
+                      <div class="text-xs txt-muted mt-0.5">Switch or lock local vault</div>
+                    </div>
+                    <button onclick="go('lock')" class="liquid-capsule px-3.5 py-1.5 rounded-full text-xs font-medium">Switch</button>
+                  </div>
+                </div>
+              `}
+            ` : st.settingsCat ? renderSettingsDetail() : `
+              <div class="divide-y pane-divider">
+                ${cats.map(c => `
+                  <button onclick="st.settingsCat='${c.id}'; render();" class="w-full py-3.5 px-1 flex items-center justify-between gap-3 text-left hover:opacity-90 transition">
+                    <div class="flex items-center gap-3 min-w-0">
+                      <div class="w-9 h-9 rounded-full liquid-capsule flex items-center justify-center shrink-0">${c.icon}</div>
+                      <div class="min-w-0">
+                        <div class="text-xs font-semibold truncate">${c.label}</div>
+                        <div class="text-xs txt-muted truncate mt-0.5">${c.sub}</div>
+                      </div>
+                    </div>
+                    <span class="txt-muted shrink-0">${icons.chevron}</span>
+                  </button>
+                `).join('')}
+              </div>
+            `}
+          </div>
+
+          ${st.mode === 'mobile' ? renderBottomBar('settings') : ''}
+        </main>
+      `;
+    }
+
+    function render() {
+      const root = document.getElementById('canvas-root');
+      const shell = document.getElementById('device-shell');
+
+      root.classList.toggle('light-mode', st.theme === 'light');
+      shell.style.maxWidth = st.mode === 'mobile' ? '380px' : '100%';
+
+      document.getElementById('btn-desktop').className = `px-3 py-1 text-xs rounded-full transition ${st.mode==='desktop' ? 'bg-[var(--primary)] text-[var(--primary-foreground)] font-medium' : 'text-[var(--muted-foreground)]'}`;
+      document.getElementById('btn-mobile').className = `px-3 py-1 text-xs rounded-full transition ${st.mode==='mobile' ? 'bg-[var(--primary)] text-[var(--primary-foreground)] font-medium' : 'text-[var(--muted-foreground)]'}`;
+      document.getElementById('btn-dark').className = `px-3 py-1 text-xs rounded-full transition ${st.theme==='dark' ? 'bg-[var(--primary)] text-[var(--primary-foreground)] font-medium' : 'text-[var(--muted-foreground)]'}`;
+      document.getElementById('btn-light').className = `px-3 py-1 text-xs rounded-full transition ${st.theme==='light' ? 'bg-[var(--primary)] text-[var(--primary-foreground)] font-medium' : 'text-[var(--muted-foreground)]'}`;
+
+      document.querySelectorAll('.nav-tab').forEach(b => {
+        const active = b.dataset.screen === st.screen;
+        b.className = `nav-tab px-3 py-1.5 text-xs font-medium rounded-full transition ${active ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'}`;
+      });
+
+      if (st.screen === 'lock') {
+        shell.innerHTML = renderUnlock();
+        return;
+      }
+
+      let right = '';
+      if (st.screen === 'home') right = renderHomeRight();
+      if (st.screen === 'calls') right = renderCallsPage();
+      if (st.screen === 'chat') right = renderChat();
+      if (st.screen === 'lobby') right = renderInvite();
+      if (st.screen === 'call') right = renderCall();
+      if (st.screen === 'settings') right = renderSettings();
+
+      if (st.mode === 'mobile') {
+        shell.innerHTML = `<div class="flex flex-col min-h-[600px]">${st.screen === 'home' ? renderLeftRail() : right}</div>`;
+      } else {
+        shell.innerHTML = `<div class="flex min-h-[600px]">${renderLeftRail()}${right}</div>`;
+      }
+    }
+
+    render();
+  </script>
+</body>
+</html>

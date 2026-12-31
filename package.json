@@ -1,0 +1,83 @@
+{
+  "name": "veil-chat",
+  "version": "1.0.15",
+  "private": true,
+  "main": "desktop/main.js",
+  "description": "Zero-storage end-to-end encrypted chat, voice, and video app across Web PWA, iOS, Android, and Desktop.",
+  "scripts": {
+    "dev": "node scripts/ota-publish.mjs --assemble-only && wrangler dev",
+    "deploy": "node scripts/ota-publish.mjs --auto --deploy",
+    "ota:publish": "node scripts/ota-publish.mjs",
+    "ota:deploy": "node scripts/ota-publish.mjs --deploy",
+    "local": "python3 dev_server.py",
+    "cap:sync": "cap sync",
+    "cap:ios": "cap sync ios && cap open ios",
+    "cap:android": "cap sync android && cap open android",
+    "desktop": "electron .",
+    "desktop:mac": "electron-builder --mac --arm64",
+    "desktop:win": "electron-builder --win",
+    "desktop:linux": "electron-builder --linux"
+  },
+  "build": {
+    "appId": "com.veil.chat",
+    "productName": "Hussh",
+    "icon": "desktop/icon.png",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "desktop/**/*",
+      "public/**/*",
+      "package.json"
+    ],
+    "protocols": [
+      {
+        "name": "Hussh Invite Link",
+        "schemes": [
+          "veil",
+          "hussh"
+        ]
+      }
+    ],
+    "mac": {
+      "category": "public.app-category.social-networking",
+      "icon": "desktop/icon.png",
+      "hardenedRuntime": false,
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "extendInfo": {
+        "NSCameraUsageDescription": "Hussh uses the camera for encrypted video calls, photos, video notes, and QR scanning.",
+        "NSMicrophoneUsageDescription": "Hussh uses the microphone for encrypted voice calls, voice messages, and video recording.",
+        "NSLocationWhenInUseUsageDescription": "Hussh shares your location only when you tap Send Location in a chat."
+      }
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "linux": {
+      "category": "Network",
+      "target": [
+        "AppImage",
+        "deb"
+      ]
+    }
+  },
+  "devDependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/cli": "^9.2.0",
+    "@capacitor/ios": "^9.2.0",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "wrangler": "^3.99.0"
+  },
+  "dependencies": {
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.2.0",
+    "jsqr": "^1.4.0"
+  }
+}
